@@ -1,0 +1,28 @@
+{
+  "expo": {
+    "name": "Mobile Application",
+    "slug": "mobile-application",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#128C7E"
+    },
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#128C7E"
+      },
+      "package": "com.ekanshkhatri.mobileapplication"
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    }
+  }
+}
