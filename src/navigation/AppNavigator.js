@@ -1,7 +1,7 @@
 import React from "react";
 import { NavigationContainer } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
-import ChatListScreen from "../screens/ChatListScreen";
+import TabNavigator from "./TabNavigator";
 import IndividualChatScreen from "../screens/IndividualChatScreen";
 import { colors } from "../theme/colors";
 
@@ -23,9 +23,9 @@ export default function AppNavigator() {
         }}
       >
         <Stack.Screen
-          name="ChatList"
-          component={ChatListScreen}
-          options={{ title: "WhatsApp" }}
+          name="MainTabs"
+          component={TabNavigator}
+          options={{ headerShown: false }}
         />
         <Stack.Screen
           name="IndividualChat"
