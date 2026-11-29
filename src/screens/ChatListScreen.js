@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import {
   View,
   Text,
@@ -10,12 +10,26 @@ import {
 import ChatItem from "../components/ChatItem";
 import SearchBar from "../components/SearchBar";
 import initialChats from "../data/chats.json";
+import { storageService } from "../services/storageService";
 import { colors } from "../theme/colors";
 
 export default function ChatListScreen({ navigation, onSelectChat }) {
   const [chats, setChats] = useState(initialChats);
   const [searchQuery, setSearchQuery] = useState("");
   const [refreshing, setRefreshing] = useState(false);
+
+  useEffect(() => {
+    loadCachedChats();
+  }, []);
+
+  const loadCachedChats = async () => {
+    const cached = await storageService.getChats();
+    if (cached && Array.isArray(cached) && cached.length > 0) {
+      setChats(cached);
+    } else {
+      await storageService.saveChats(initialChats);
+    }
+  };
 
   const filteredChats = useMemo(() => {
     if (!searchQuery.trim()) return chats;
@@ -28,16 +42,23 @@ export default function ChatListScreen({ navigation, onSelectChat }) {
     );
   }, [chats, searchQuery]);
 
-  const onRefresh = () => {
+  const onRefresh = async () => {
     setRefreshing(true);
+    await loadCachedChats();
     setTimeout(() => {
       setRefreshing(false);
-    }, 800);
+    }, 600);
   };
 
-  const handleChatPress = (chat) => {
+  const handleChatPress = async (chat) => {
+    // Optimistically mark as read in local storage
+    if (chat.unreadCount > 0) {
+      const updated = await storageService.markChatAsRead(chat.id);
+      if (updated) setChats(updated);
+    }
+
     if (navigation) {
-      navigation.navigate("IndividualChat", { chat });
+      navigation.navigate("IndividualChat", { chat: { ...chat, unreadCount: 0 } });
     } else if (onSelectChat) {
       onSelectChat(chat);
     }
