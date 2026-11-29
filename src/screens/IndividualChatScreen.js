@@ -12,6 +12,11 @@ import MessageBubble from "../components/MessageBubble";
 import ChatInputBar from "../components/ChatInputBar";
 import { colors } from "../theme/colors";
 
+function getFormattedTime() {
+  const now = new Date();
+  return now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
+
 export default function IndividualChatScreen({ route }) {
   const chat = route.params?.chat || {};
   const [messages, setMessages] = useState(chat.messages || []);
@@ -20,8 +25,30 @@ export default function IndividualChatScreen({ route }) {
   const headerHeight = useHeaderHeight();
 
   const handleSend = () => {
-    // Message sending handler implemented in next commit
+    const trimmed = inputText.trim();
+    if (!trimmed) return;
+
+    const newMessage = {
+      id: Date.now(),
+      sender: "me",
+      text: trimmed,
+      time: getFormattedTime(),
+    };
+
+    // Optimistic UI update
+    setMessages((prev) => [...prev, newMessage]);
     setInputText("");
+
+    // Simulated auto-response for standalone Expo demo testing
+    setTimeout(() => {
+      const replyMessage = {
+        id: Date.now() + 1,
+        sender: chat.name || "Friend",
+        text: `Got your message: "${trimmed}" 👍`,
+        time: getFormattedTime(),
+      };
+      setMessages((prev) => [...prev, replyMessage]);
+    }, 1500);
   };
 
   return (
