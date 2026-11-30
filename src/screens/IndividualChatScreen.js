@@ -1,4 +1,4 @@
-import React, { useState, useRef } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   View,
   FlatList,
@@ -10,6 +10,10 @@ import {
 import { useHeaderHeight } from "@react-navigation/elements";
 import MessageBubble from "../components/MessageBubble";
 import ChatInputBar from "../components/ChatInputBar";
+import TypingIndicator from "../components/TypingIndicator";
+import { socketService } from "../services/socketService";
+import { chatApi } from "../services/chatApi";
+import { storageService } from "../services/storageService";
 import { colors } from "../theme/colors";
 
 function getFormattedTime() {
@@ -19,36 +23,84 @@ function getFormattedTime() {
 
 export default function IndividualChatScreen({ route }) {
   const chat = route.params?.chat || {};
+  const chatId = chat.id;
   const [messages, setMessages] = useState(chat.messages || []);
   const [inputText, setInputText] = useState("");
+  const [typingUser, setTypingUser] = useState(null);
   const listRef = useRef(null);
   const headerHeight = useHeaderHeight();
+
+  useEffect(() => {
+    // 1. Fetch remote history if available
+    chatApi.getChatById(chatId).then((remote) => {
+      if (remote && Array.isArray(remote.messages)) {
+        setMessages(remote.messages);
+      }
+    });
+
+    // 2. Connect WebSocket
+    socketService.connect();
+    const unsubscribe = socketService.addListener((payload) => {
+      if (Number(payload.chatId) !== Number(chatId)) return;
+
+      if (payload.type === "message" && payload.message) {
+        setTypingUser(null);
+        setMessages((prev) => [...prev, payload.message]);
+        storageService.appendMessageToChat(chatId, payload.message);
+      }
+
+      if (payload.type === "typing") {
+        setTypingUser(payload.from);
+        setTimeout(() => setTypingUser(null), 3000);
+      }
+    });
+
+    return () => {
+      unsubscribe();
+      socketService.disconnect();
+    };
+  }, [chatId]);
+
+  const handleInputChange = (text) => {
+    setInputText(text);
+    socketService.sendTyping(chatId);
+  };
 
   const handleSend = () => {
     const trimmed = inputText.trim();
     if (!trimmed) return;
 
-    const newMessage = {
-      id: Date.now(),
-      sender: "me",
-      text: trimmed,
-      time: getFormattedTime(),
-    };
+    const sentOverWs = socketService.sendMessage(chatId, trimmed);
 
-    // Optimistic UI update
-    setMessages((prev) => [...prev, newMessage]);
-    setInputText("");
-
-    // Simulated auto-response for standalone Expo demo testing
-    setTimeout(() => {
-      const replyMessage = {
-        id: Date.now() + 1,
-        sender: chat.name || "Friend",
-        text: `Got your message: "${trimmed}" 👍`,
+    // If WebSocket is not connected or in standalone demo mode, update locally
+    if (!sentOverWs) {
+      const newMessage = {
+        id: Date.now(),
+        sender: "me",
+        text: trimmed,
         time: getFormattedTime(),
       };
-      setMessages((prev) => [...prev, replyMessage]);
-    }, 1500);
+      setMessages((prev) => [...prev, newMessage]);
+      storageService.appendMessageToChat(chatId, newMessage);
+
+      // Local fallback auto-responder
+      setTimeout(() => {
+        setTypingUser(chat.name);
+        setTimeout(() => {
+          setTypingUser(null);
+          const replyMessage = {
+            id: Date.now() + 1,
+            sender: chat.name || "Friend",
+            text: `Reply to: "${trimmed}"`,
+            time: getFormattedTime(),
+          };
+          setMessages((prev) => [...prev, replyMessage]);
+          storageService.appendMessageToChat(chatId, replyMessage);
+        }, 1200);
+      }, 600);
+    }
+
+    setInputText("");
   };
 
   return (
@@ -71,9 +123,10 @@ export default function IndividualChatScreen({ route }) {
           listRef.current?.scrollToEnd({ animated: true });
         }}
       />
+      <TypingIndicator name={typingUser} />
       <ChatInputBar
         value={inputText}
-        onChangeText={setInputText}
+        onChangeText={handleInputChange}
         onSend={handleSend}
       />
     </KeyboardAvoidingView>
